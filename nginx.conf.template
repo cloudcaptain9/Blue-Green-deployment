@@ -1,0 +1,59 @@
+events {
+    worker_connections 1024;
+}
+
+http {
+    # Upstream configuration with primary/backup pattern
+    upstream app_backend {
+        # Active pool: ${ACTIVE_POOL}
+        
+        # Primary server (active pool)
+        server ${PRIMARY_HOST}:${PRIMARY_PORT} max_fails=1 fail_timeout=5s;
+        
+        # Backup server (standby pool)
+        server ${BACKUP_HOST}:${BACKUP_PORT} backup;
+    }
+
+    # Logging
+    access_log /var/log/nginx/access.log;
+    error_log /var/log/nginx/error.log;
+
+    server {
+        listen 80;
+        server_name localhost;
+
+        # Proxy timeouts - detect failures quickly
+        proxy_connect_timeout 2s;
+        proxy_send_timeout 3s;
+        proxy_read_timeout 3s;
+
+        # Retry configuration
+        proxy_next_upstream error timeout http_500 http_502 http_503 http_504;
+        proxy_next_upstream_tries 2;
+        proxy_next_upstream_timeout 10s;
+
+        location / {
+            proxy_pass http://app_backend;
+            
+            # Preserve original headers
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+
+            # Don't buffer - faster failover detection
+            proxy_buffering off;
+            
+            # Keep connections alive
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+        }
+
+        # Health check endpoint
+        location /nginx-health {
+            access_log off;
+            return 200 "nginx healthy\n";
+            add_header Content-Type text/plain;
+        }
+    }
+}

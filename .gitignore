@@ -1,0 +1,26 @@
+# Environment
+.env
+.env.local
+
+# Generated nginx config
+nginx.conf
+
+# Backup files
+*.bak
+
+# Logs
+*.log
+
+# Docker
+.docker/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
